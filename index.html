@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Interactivo: Tiempos de Llegada</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+    <script src="funciones.js"></script>
+    <style>
+        /* Custom scrollbar for the table */
+        .table-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 font-sans p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+
+        <!-- Header -->
+        <header class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Simulación de Turismo Enológico</h1>
+            <p class="text-slate-500 mt-2">Generación de números pseudoaleatorios (GCLM), prueba de Rachas y
+                Transformada Inversa (Exponencial).</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Controles (Panel Izquierdo) -->
+            <div class="lg:col-span-1 space-y-6">
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b pb-2">Parámetros del GCLM</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600">Semilla Inicial (X₀)</label>
+                            <input type="number" id="param-seed" value="5"
+                                class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600">Multiplicador (a)</label>
+                            <input type="number" id="param-a" value="13"
+                                class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600">Incremento (c)</label>
+                            <input type="number" id="param-c" value="3"
+                                class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600">Módulo (m)</label>
+                            <input type="number" id="param-m" value="128"
+                                class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600">Cantidad a generar (N)</label>
+                            <input type="number" id="param-n" value="1000"
+                                class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b pb-2">Distribución Exponencial</h2>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600">Tasa de Llegada (λ
+                            turistas/hora)</label>
+                        <input type="number" step="0.1" id="param-lambda" value="4.0"
+                            class="mt-1 block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <button onclick="runSimulation()"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 shadow-md">
+                    Ejecutar Simulación
+                </button>
+            </div>
+
+            <!-- Resultados (Panel Derecho) -->
+            <div class="lg:col-span-2 space-y-6 flex flex-col">
+
+                <!-- Tarjetas de Estadísticas -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div id="status-card"
+                        class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-center">
+                        <h3 class="text-sm font-medium text-slate-500 uppercase tracking-wider">Prueba de Rachas</h3>
+                        <div class="mt-2 flex items-center">
+                            <span id="res-status-icon" class="text-3xl mr-3">⏳</span>
+                            <div>
+                                <p id="res-status-text" class="text-xl font-bold text-slate-800">Esperando ejecución</p>
+                                <p id="res-status-desc" class="text-sm text-slate-500">Nivel de confianza 95%</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase">Rachas (R)</p>
+                            <p id="res-r" class="text-lg font-semibold text-slate-800">-</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase">Estadístico Z</p>
+                            <p id="res-z" class="text-lg font-semibold text-slate-800">-</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase">Media E(R)</p>
+                            <p id="res-er" class="text-lg font-semibold text-slate-800">-</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase">Varianza V(R)</p>
+                            <p id="res-vr" class="text-lg font-semibold text-slate-800">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex-grow flex flex-col">
+                    <h2 class="text-lg font-semibold text-slate-800 mb-4">Histograma de Tiempos de Llegada</h2>
+                    <div class="relative w-full" style="height: 350px;">
+                        <canvas id="histogramChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Tabla de Datos Generados -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b pb-2">Primeros 50 Valores Generados</h2>
+            <div class="table-container overflow-x-auto max-h-64">
+                <table class="min-w-full text-left text-sm whitespace-nowrap">
+                    <thead
+                        class="uppercase tracking-wider border-b-2 border-slate-200 text-slate-500 sticky top-0 bg-white">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">i (Turista)</th>
+                            <th scope="col" class="px-6 py-3">Xi (GCLM)</th>
+                            <th scope="col" class="px-6 py-3">Ui (Uniforme)</th>
+                            <th scope="col" class="px-6 py-3">Tiempo (Horas)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table-body" class="divide-y divide-slate-100 text-slate-700">
+                        <!-- Llenado dinámicamente -->
+                        <tr>
+                            <td colspan="4" class="px-6 py-4 text-center text-slate-400">Presiona "Ejecutar Simulación"
+                                para ver los datos.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let myChart = null;
+
+        function runSimulation() {
+            // 1. Obtener Parámetros
+            const seed = parseInt(document.getElementById('param-seed').value);
+            const a = parseInt(document.getElementById('param-a').value);
+            const c = parseInt(document.getElementById('param-c').value);
+            const m = parseInt(document.getElementById('param-m').value);
+            const n = parseInt(document.getElementById('param-n').value);
+            const lambda = parseFloat(document.getElementById('param-lambda').value);
+
+            // Validaciones básicas
+            if (isNaN(seed) || isNaN(a) || isNaN(c) || isNaN(m) || isNaN(n) || isNaN(lambda) || n <= 0 || m <= 0) {
+                alert("Por favor, ingresa parámetros numéricos válidos y positivos.");
+                return;
+            }
+
+            // Usamos BigInt para el generador para evitar problemas de precisión con números grandes en JS
+            const a_bi = BigInt(a);
+            const c_bi = BigInt(c);
+            const m_bi = BigInt(m);
+            let x_bi = BigInt(seed);
+
+            const [rawX, uNumbers] = genCongruencialLinealMixto(x_bi, a_bi, c_bi, m_bi, n);
+
+            // 2. Ejecutar GCLM y Transformada Inversa
+            const times = transformadaInversaExponencial(uNumbers, lambda);
+
+            // 3. Prueba de Rachas
+            const [z, expected_R, variance_R, R] = estadisticoPruebaRacha(uNumbers)
+            const z_critical = 1.96;
+            const isIndependent = Math.abs(z) <= z_critical;
+
+            // 4. Actualizar UI
+            updateStatsUI(R, expected_R, variance_R, z, isIndependent);
+            updateTableUI(rawX, uNumbers, times);
+            drawHistogram(times, lambda);
+        }
+
+        function updateStatsUI(R, eR, vR, z, isIndep) {
+            document.getElementById('res-r').innerText = R;
+            document.getElementById('res-er').innerText = eR.toFixed(4);
+            document.getElementById('res-vr').innerText = vR.toFixed(4);
+            document.getElementById('res-z').innerText = z.toFixed(4);
+
+            const statusIcon = document.getElementById('res-status-icon');
+            const statusText = document.getElementById('res-status-text');
+            const statusDesc = document.getElementById('res-status-desc');
+            const statusCard = document.getElementById('status-card');
+
+            if (isIndep) {
+                statusIcon.innerText = "✅";
+                statusText.innerText = "Sucesión Independiente";
+                statusText.className = "text-xl font-bold text-emerald-600";
+                statusDesc.innerText = `Se acepta H0 (|Z| ≤ 1.96)`;
+                statusCard.className = "bg-emerald-50 p-5 rounded-xl shadow-sm border border-emerald-200 flex flex-col justify-center";
+            } else {
+                statusIcon.innerText = "❌";
+                statusText.innerText = "Sucesión Dependiente";
+                statusText.className = "text-xl font-bold text-red-600";
+                statusDesc.innerText = `Se rechaza H0 (|Z| > 1.96)`;
+                statusCard.className = "bg-red-50 p-5 rounded-xl shadow-sm border border-red-200 flex flex-col justify-center";
+            }
+        }
+
+        function updateTableUI(rawX, uNumbers, times) {
+            const tbody = document.getElementById('data-table-body');
+            tbody.innerHTML = ''; // Limpiar
+
+            const limit = Math.min(50, rawX.length); // Mostrar solo primeros 50 para rendimiento UI
+
+            for (let i = 0; i < limit; i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-6 py-2 border-b border-slate-100 font-medium">${i + 1}</td>
+                    <td class="px-6 py-2 border-b border-slate-100 font-mono text-xs">${rawX[i]}</td>
+                    <td class="px-6 py-2 border-b border-slate-100 font-mono text-xs">${uNumbers[i].toFixed(6)}</td>
+                    <td class="px-6 py-2 border-b border-slate-100 text-blue-600 font-semibold">${times[i].toFixed(4)}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+
+            if (rawX.length > 50) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td colspan="4" class="px-6 py-3 text-center text-xs text-slate-400 italic">... y ${rawX.length - 50} registros más ocultos.</td>`;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function drawHistogram(data, lambda) {
+            const ctx = document.getElementById('histogramChart').getContext('2d');
+
+            // Si hay un gráfico previo, destruirlo
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            // Calcular valor máximo de forma segura mediante un ciclo.
+            // Esto evita el error de la pila (Stack Exceeded) al usar Math.max con miles de registros
+            let maxVal = 0;
+            for (let i = 0; i < data.length; i++) {
+                if (data[i] > maxVal) maxVal = data[i];
+            }
+            if (maxVal === 0) maxVal = 1;
+
+            // Calcular Bins del Histograma mejorados
+            const numBins = Math.max(20, Math.min(60, Math.floor(Math.sqrt(data.length))));
+            const minVal = 0; // Exponencial empieza en 0
+            const binWidth = maxVal / numBins;
+
+            let frequencies = new Array(numBins).fill(0);
+
+            data.forEach(val => {
+                let binIndex = Math.floor(val / binWidth);
+                if (binIndex >= numBins) binIndex = numBins - 1;
+                frequencies[binIndex]++;
+            });
+
+            // Convertir frecuencias a Densidad de Probabilidad para poder comparar con la curva teórica
+            const area = data.length * binWidth;
+            const densities = frequencies.map(f => f / area);
+
+            const labels = [];
+            for (let i = 0; i < numBins; i++) {
+                labels.push(((i + 0.5) * binWidth).toFixed(2));
+            }
+
+            // Crear Curva Teórica Continua
+            const theoreticalData = labels.map(x => {
+                const val = parseFloat(x);
+                return lambda * Math.exp(-lambda * val);
+            });
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: `Teórica: Exp(λ=${lambda})`,
+                            data: theoreticalData,
+                            borderColor: 'rgba(220, 38, 38, 1)', // Red-600
+                            backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            pointRadius: 0,
+                            order: 1
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Densidad Empírica (Simulada)',
+                            data: densities,
+                            backgroundColor: 'rgba(59, 130, 246, 0.6)', // Blue-500
+                            borderColor: 'rgba(37, 99, 235, 1)', // Blue-600
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            order: 2,
+                            barPercentage: 1.0,
+                            categoryPercentage: 1.0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    return `${context.dataset.label}: ${context.raw.toFixed(4)}`;
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Tiempo (Horas)'
+                            },
+                            grid: { display: false }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Densidad de Probabilidad'
+                            },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // Ejecutar una vez al cargar la página para tener datos por defecto
+        window.onload = runSimulation;
+    </script>
+</body>
+
+</html>
