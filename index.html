@@ -200,16 +200,16 @@
 
             // 3. Prueba de Rachas
             const [z, expected_R, variance_R, R] = estadisticoPruebaRacha(uNumbers)
-            const z_critical = 1.96;
+            const z_critical = 1.48;
             const isIndependent = Math.abs(z) <= z_critical;
 
             // 4. Actualizar UI
-            updateStatsUI(R, expected_R, variance_R, z, isIndependent);
+            updateStatsUI(R, expected_R, variance_R, z, isIndependent, z_critical);
             updateTableUI(rawX, uNumbers, times);
             drawHistogram(times, lambda);
         }
 
-        function updateStatsUI(R, eR, vR, z, isIndep) {
+        function updateStatsUI(R, eR, vR, z, isIndep, z_critical) {
             document.getElementById('res-r').innerText = R;
             document.getElementById('res-er').innerText = eR.toFixed(4);
             document.getElementById('res-vr').innerText = vR.toFixed(4);
@@ -224,13 +224,13 @@
                 statusIcon.innerText = "✅";
                 statusText.innerText = "Sucesión Independiente";
                 statusText.className = "text-xl font-bold text-emerald-600";
-                statusDesc.innerText = `Se acepta H0 (|Z| ≤ 1.96)`;
+                statusDesc.innerText = `Se acepta H0 (|Z| ≤ ${z_critical})`;
                 statusCard.className = "bg-emerald-50 p-5 rounded-xl shadow-sm border border-emerald-200 flex flex-col justify-center";
             } else {
                 statusIcon.innerText = "❌";
                 statusText.innerText = "Sucesión Dependiente";
                 statusText.className = "text-xl font-bold text-red-600";
-                statusDesc.innerText = `Se rechaza H0 (|Z| > 1.96)`;
+                statusDesc.innerText = `Se rechaza H0 (|Z| > ${z_critical})`;
                 statusCard.className = "bg-red-50 p-5 rounded-xl shadow-sm border border-red-200 flex flex-col justify-center";
             }
         }
